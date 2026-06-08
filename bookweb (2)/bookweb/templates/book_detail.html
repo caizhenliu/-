@@ -1,0 +1,316 @@
+{% extends 'base.html' %}
+{% block title %}{{ book.title }} ─ NCNU Bookshelf{% endblock %}
+{% block content %}
+
+<!-- Breadcrumb -->
+<nav class="bd-breadcrumb">
+  <a href="{{ url_for('index') }}">Marketplace</a>
+  <i class="bi bi-chevron-right"></i>
+  <a href="/?department={{ book.department }}">{{ book.department }}</a>
+  <i class="bi bi-chevron-right"></i>
+  <span>Book Details</span>
+</nav>
+
+<div class="bd-layout">
+
+  <!-- ── Left: Photo column ── -->
+  <div class="bd-photo-col">
+    <div class="bd-photo-main-wrap">
+      <span class="bd-status-badge bd-status-{{ book.status }}">
+        <span class="bd-status-dot"></span>
+        {% if book.status == 'available' %}Available
+        {% elif book.status == 'locked' %}In Progress
+        {% else %}Sold Out{% endif %}
+      </span>
+
+      {% if book.photos %}
+        <img id="bdMainPhoto" src="{{ book.photos[0].filename }}"
+             class="bd-photo-main" alt="{{ book.title }}">
+      {% else %}
+        <div class="bd-photo-placeholder">
+          <i class="bi bi-book"></i>
+        </div>
+      {% endif %}
+    </div>
+
+    <!-- Thumbnail strip: show up to 4 -->
+    <div class="bd-thumb-strip">
+      {% if book.photos %}
+        {% for photo in book.photos[:4] %}
+        <div class="bd-thumb-item {% if loop.first %}bd-thumb-active{% endif %}"
+             onclick="bdSwitch('{{ photo.filename }}', this)">
+          <img src="{{ photo.filename }}" alt="">
+        </div>
+        {% endfor %}
+        {% for _ in range([4 - book.photos|length, 0]|max) %}
+        <div class="bd-thumb-item bd-thumb-empty"><i class="bi bi-image"></i></div>
+        {% endfor %}
+      {% else %}
+        <div class="bd-thumb-item bd-thumb-active bd-thumb-empty"><i class="bi bi-book"></i></div>
+        {% for _ in range(3) %}
+        <div class="bd-thumb-item bd-thumb-empty"><i class="bi bi-image"></i></div>
+        {% endfor %}
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- ── Right: Info column ── -->
+  <div class="bd-info-col">
+
+    <h1 class="bd-title">{{ book.title }}</h1>
+
+    <div class="bd-tag-row">
+      <span class="bd-tag-dept">{{ book.department }}</span>
+      <span class="bd-tag-cond">Condition: {{ book.condition_label }}</span>
+    </div>
+
+    <!-- Price box -->
+    <div class="bd-price-box">
+      <div class="bd-price-label">Suggested Price</div>
+      <div class="bd-price-amount">NT$ {{ book.price }}</div>
+      <div class="bd-price-note">
+        <i class="bi bi-piggy-bank"></i>
+        Campus second-hand price
+      </div>
+    </div>
+
+    <!-- Seller + hand-off info card -->
+    <div class="bd-seller-card">
+      <div class="bd-seller-row">
+        <div class="bd-seller-avatar">{{ book.seller.name[0] }}</div>
+        <div class="bd-seller-info">
+          <div class="bd-seller-name">{{ book.seller.name }}</div>
+          <div class="bd-seller-dept">{{ book.seller.department }}</div>
+        </div>
+        {% if current_user and current_user.id != book.seller_id %}
+        <a href="{{ url_for('start_chat', book_id=book.id) }}" class="bd-chat-btn">
+          Chat<br>Now
+        </a>
+        {% endif %}
+      </div>
+
+      {% if book.timeslots %}
+      <hr class="bd-seller-divider">
+
+      <!-- Unique locations -->
+      <div class="bd-hand-off-section">
+        <div class="bd-hand-off-label">
+          <i class="bi bi-geo-alt"></i> Campus Hand-off Locations
+        </div>
+        <ul class="bd-hand-off-list">
+          {% set seen = namespace(locs=[]) %}
+          {% for slot in book.timeslots %}
+            {% if slot.location not in seen.locs %}
+              {% set seen.locs = seen.locs + [slot.location] %}
+              <li>{{ slot.location }}</li>
+            {% endif %}
+          {% endfor %}
+        </ul>
+      </div>
+
+      <!-- Time summary -->
+      <div class="bd-hand-off-section">
+        <div class="bd-hand-off-label">
+          <i class="bi bi-clock"></i> Available Times
+        </div>
+        <div class="bd-hand-off-times">
+          {% for slot in book.timeslots %}
+            {{ slot.date }} {{ slot.time_str }}{% if not loop.last %} &nbsp;·&nbsp; {% endif %}
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- ── Order / Actions ── -->
+    {% if current_user and current_user.id != book.seller_id %}
+
+      {% if book.status == 'available' %}
+        {% if book.timeslots %}
+        <form method="POST" action="{{ url_for('place_order', book_id=book.id) }}" id="orderForm">
+          {% if book.timeslots | length == 1 %}
+            <input type="hidden" name="timeslot_id" value="{{ book.timeslots[0].id }}">
+          {% else %}
+            <div class="bd-slot-picker">
+              {% for slot in book.timeslots %}
+              <label class="bd-slot-option">
+                <input type="radio" name="timeslot_id" value="{{ slot.id }}" required>
+                <div>
+                  <span class="bd-slot-date">{{ slot.date }} {{ slot.time_str }}</span>
+                  <span class="bd-slot-loc"><i class="bi bi-geo-alt me-1"></i>{{ slot.location }}</span>
+                </div>
+              </label>
+              {% endfor %}
+            </div>
+          {% endif %}
+          <button type="submit" class="bd-order-btn">
+            <i class="bi bi-cart"></i> 我要下單 (Order Now)
+          </button>
+        </form>
+        <p class="bd-order-note">
+          Clicking will temporarily lock this book for 15 mins for your hand-off discussion.
+        </p>
+        {% else %}
+        <div class="bd-order-btn" style="opacity:.5;cursor:default">
+          <i class="bi bi-cart"></i> 我要下單 (Order Now)
+        </div>
+        <p class="bd-order-note">賣家尚未提供面交時段，請透過 Chat Now 聯絡。</p>
+        {% endif %}
+
+      {% elif book.status == 'locked' %}
+      <div class="alert alert-warning d-flex gap-2 align-items-center mb-3">
+        <i class="bi bi-lock-fill"></i>
+        <div><strong>交易進行中</strong>，此書籍暫時無法下單</div>
+      </div>
+
+      {% else %}
+      <div class="alert alert-secondary d-flex gap-2 align-items-center mb-3">
+        <i class="bi bi-check-circle-fill"></i>
+        <div>此書籍已售出</div>
+      </div>
+      {% endif %}
+
+    {% elif current_user and current_user.id == book.seller_id %}
+
+      <div class="bd-seller-mgmt">
+        <div class="bd-seller-mgmt-label">
+          <i class="bi bi-person-check"></i> 這是您上架的書籍
+        </div>
+        {% if active_order %}
+        <div class="bd-active-order-box">
+          <div class="fw-bold mb-1">交易進行中</div>
+          <div>買家：<strong>{{ active_order.buyer.name }}</strong>（{{ active_order.buyer.student_id }}）</div>
+          {% if active_order.buyer.phone %}
+          <div><i class="bi bi-telephone me-1"></i>{{ active_order.buyer.phone }}</div>
+          {% endif %}
+          {% if active_order.buyer.line_id %}
+          <div><i class="bi bi-chat-fill me-1" style="color:#06c755"></i>LINE：{{ active_order.buyer.line_id }}</div>
+          {% endif %}
+          <div class="mt-1">時間：{{ active_order.timeslot.display if (active_order and active_order.timeslot) else '未選擇' }}</div>
+          <div class="text-muted" style="font-size:.78rem">下單：{{ active_order.created_at.strftime('%Y/%m/%d %H:%M') }}</div>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+          <a href="{{ url_for('chat_page', order_id=active_order.id) }}" class="btn btn-primary btn-sm fw-bold">
+            <i class="bi bi-chat-fill me-1"></i>聊天室
+          </a>
+          <form method="POST" action="{{ url_for('complete_order', order_id=active_order.id) }}" style="display:inline">
+            <button type="submit" class="btn btn-success btn-sm fw-bold"
+                    onclick="return confirm('確認交易完成？書籍將下架。')">
+              <i class="bi bi-check-lg me-1"></i>交易完成
+            </button>
+          </form>
+          <form method="POST" action="{{ url_for('cancel_order', order_id=active_order.id) }}" style="display:inline">
+            <button type="submit" class="btn btn-outline-danger btn-sm"
+                    onclick="return confirm('確認取消交易？書籍將恢復上架。')">
+              <i class="bi bi-x-lg me-1"></i>取消交易
+            </button>
+          </form>
+        </div>
+        {% else %}
+        <div class="d-flex gap-2 flex-wrap">
+          <a href="{{ url_for('edit_book_page', book_id=book.id) }}" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-pencil me-1"></i>編輯書籍
+          </a>
+          <a href="{{ url_for('my_listings') }}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-list-ul me-1"></i>管理上架
+          </a>
+          <form method="POST" action="{{ url_for('delete_book', book_id=book.id) }}" style="display:inline">
+            <button type="submit" class="btn btn-outline-danger btn-sm"
+                    onclick="return confirm('確定要刪除此書籍嗎？')">
+              <i class="bi bi-trash me-1"></i>刪除書籍
+            </button>
+          </form>
+        </div>
+        {% endif %}
+      </div>
+
+    {% else %}
+      <a href="{{ url_for('login_page') }}" class="bd-order-btn" style="text-decoration:none;display:flex">
+        登入後才能下單購買
+      </a>
+    {% endif %}
+
+    <!-- Condition Details accordion -->
+    <div class="bd-accordion-item">
+      <button class="bd-accordion-btn" type="button" onclick="bdAccordion(this)">
+        Condition Details
+        <i class="bi bi-chevron-down bd-accordion-icon"></i>
+      </button>
+      <div class="bd-accordion-body">
+        {% if book.description %}
+        <p style="white-space:pre-wrap;font-size:.85rem;color:var(--text-muted);margin-bottom:.5rem">{{ book.description }}</p>
+        {% endif %}
+        <div style="font-size:.82rem;color:var(--text-muted)">
+          Condition rating: <strong>{{ book.condition_label }}</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- ISBN & Publication accordion -->
+    <div class="bd-accordion-item" style="border-bottom:1px solid var(--border)">
+      <button class="bd-accordion-btn" type="button" onclick="bdAccordion(this)">
+        ISBN &amp; Publication
+        <i class="bi bi-chevron-down bd-accordion-icon"></i>
+      </button>
+      <div class="bd-accordion-body">
+        {% if book.isbn %}
+        <div style="font-size:.85rem;color:var(--text-muted);margin-bottom:.3rem">
+          ISBN: <strong>{{ book.isbn }}</strong>
+        </div>
+        {% else %}
+        <p style="font-size:.85rem;color:var(--text-muted);margin-bottom:.3rem">ISBN 未提供</p>
+        {% endif %}
+        {% if book.author %}
+        <div style="font-size:.85rem;color:var(--text-muted)">
+          Author: <strong>{{ book.author }}</strong>
+        </div>
+        {% endif %}
+        <div style="font-size:.82rem;color:var(--text-muted);margin-top:.3rem">
+          Listed: {{ book.created_at.strftime('%Y/%m/%d') }}
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Suggested for [dept] Students -->
+{% if similar_books %}
+<div class="bd-suggested">
+  <h2 class="bd-suggested-title">Suggested for {{ book.department }} Students</h2>
+  <div class="bd-suggested-grid">
+    {% for sb in similar_books %}
+    <a href="{{ url_for('book_detail', book_id=sb.id) }}" class="bd-suggested-card">
+      {% if sb.photos %}
+      <div class="bd-sug-photo" style="background-image:url('{{ sb.photos[0].filename }}')"></div>
+      {% else %}
+      <div class="bd-sug-photo bd-sug-photo-ph">
+        <i class="bi bi-book"></i>
+      </div>
+      {% endif %}
+      <div class="bd-sug-price">NT$ {{ sb.price }}</div>
+      <div class="bd-sug-title">{{ sb.title }}</div>
+    </a>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}
+{% block scripts %}
+<script>
+function bdSwitch(src, el) {
+  const img = document.getElementById('bdMainPhoto');
+  if (img) img.src = src;
+  document.querySelectorAll('.bd-thumb-item').forEach(t => t.classList.remove('bd-thumb-active'));
+  el.classList.add('bd-thumb-active');
+}
+function bdAccordion(btn) {
+  const body = btn.nextElementSibling;
+  const icon = btn.querySelector('.bd-accordion-icon');
+  const open = body.style.display === 'block';
+  body.style.display = open ? 'none' : 'block';
+  icon.style.transform = open ? '' : 'rotate(180deg)';
+}
+</script>
+{% endblock %}

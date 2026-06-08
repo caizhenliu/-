@@ -1,0 +1,210 @@
+{% extends 'base.html' %}
+{% block title %}我的訂單 ─ 暨大二手書平台{% endblock %}
+{% block content %}
+
+<div class="section-header">
+  <div>
+    <h1 class="section-title"><i class="bi bi-bag-check text-primary me-2"></i>我的訂單</h1>
+    <p class="section-sub">您以買家身份下的所有訂單</p>
+  </div>
+</div>
+
+{% if orders %}
+{% for order in orders %}
+<div class="order-card">
+  <div class="order-card-body">
+
+    <!-- Photo -->
+    <div>
+      {% if order.book.first_photo %}
+        <img src="{{ order.book.first_photo }}"
+             style="width:80px;height:80px;object-fit:cover;border-radius:8px" alt="">
+      {% else %}
+        <div style="width:80px;height:80px;border-radius:8px;background:var(--green-soft);
+                    display:flex;align-items:center;justify-content:center">
+          <i class="bi bi-book" style="font-size:1.8rem;color:var(--green-mid)"></i>
+        </div>
+      {% endif %}
+    </div>
+
+    <!-- Book info -->
+    <div>
+      <a href="{{ url_for('book_detail', book_id=order.book.id) }}"
+         class="fw-bold text-dark text-decoration-none d-block mb-1">
+        {{ order.book.title }}
+      </a>
+      <div class="text-muted small mb-1">{{ order.book.author or '（未填作者）' }}</div>
+      <div class="fw-bold mb-2" style="color:var(--green-main);font-size:1.05rem">
+        NT${{ order.book.price }}
+      </div>
+      <div class="d-flex gap-2">
+        <span class="badge-dept">{{ order.book.department }}</span>
+        <span class="badge-cond cond-{{ order.book.condition }}">{{ order.book.condition_label }}</span>
+      </div>
+    </div>
+
+    <!-- Timeslot & seller -->
+    <div>
+      <div class="small fw-semibold text-muted mb-2">面交資訊</div>
+      {% if order.timeslot %}
+      <div class="small mb-1">
+        <i class="bi bi-calendar3 me-1 text-muted"></i>
+        <strong>{{ order.timeslot.date }}</strong>
+        <span class="ms-1">{{ order.timeslot.time_str }}</span>
+      </div>
+      <div class="small mb-2">
+        <i class="bi bi-geo-alt me-1 text-muted"></i>{{ order.timeslot.location }}
+      </div>
+      {% else %}
+      <div class="small text-muted mb-2">未選擇時段</div>
+      {% endif %}
+
+      {% if order.status == 'pending' and order.book.timeslots|length > 0 %}
+      <button type="button" class="btn btn-outline-secondary btn-sm mb-2"
+              data-bs-toggle="modal" data-bs-target="#changeSlot{{ order.id }}">
+        <i class="bi bi-calendar-event me-1"></i>更改時間
+      </button>
+      {% endif %}
+
+      <!-- 賣家聯絡資訊 -->
+      <div class="p-2 rounded mt-1" style="background:var(--green-soft);border:1px solid var(--green-border)">
+        <div class="small fw-semibold mb-1" style="color:var(--green-dark)">
+          <i class="bi bi-person-check me-1"></i>賣家聯絡方式
+        </div>
+        <div class="small">{{ order.book.seller.name }}</div>
+        {% if order.book.seller.phone %}
+        <div class="small mt-1">
+          <i class="bi bi-telephone me-1 text-muted"></i>
+          <a href="tel:{{ order.book.seller.phone }}" class="text-decoration-none text-dark fw-semibold">
+            {{ order.book.seller.phone }}
+          </a>
+        </div>
+        {% endif %}
+        {% if order.book.seller.line_id %}
+        <div class="small mt-1">
+          <i class="bi bi-chat-fill me-1" style="color:#06c755"></i>
+          <a href="https://line.me/ti/p/~{{ order.book.seller.line_id }}"
+             target="_blank" rel="noopener" class="fw-semibold text-decoration-none" style="color:#06c755">
+            {{ order.book.seller.line_id }}
+          </a>
+        </div>
+        {% endif %}
+        {% if not order.book.seller.phone and not order.book.seller.line_id %}
+        <div class="small text-muted">賣家尚未填寫聯絡方式</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Status & action -->
+    <div class="text-center">
+      {% if order.status == 'pending' %}
+        <span class="badge-cond badge-status-locked d-block px-2 py-2 rounded-pill fw-semibold mb-3">
+          <i class="bi bi-clock me-1"></i>交易進行中
+        </span>
+        <!-- 步驟引導 -->
+        <div class="text-start mb-3 p-2 rounded" style="background:var(--green-soft);border:1px solid var(--green-border);font-size:.78rem">
+          <div class="fw-semibold mb-1" style="color:var(--green-dark)">接下來的步驟</div>
+          <div class="d-flex align-items-center gap-2 mb-1">
+            <span class="badge rounded-pill bg-primary" style="font-size:.65rem;min-width:18px">1</span>
+            <span>透過聊天室或電話聯絡賣家</span>
+          </div>
+          <div class="d-flex align-items-center gap-2 mb-1">
+            <span class="badge rounded-pill bg-primary" style="font-size:.65rem;min-width:18px">2</span>
+            <span>依約定時間地點完成面交</span>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <span class="badge rounded-pill bg-secondary" style="font-size:.65rem;min-width:18px">3</span>
+            <span class="text-muted">等待賣家確認完成</span>
+          </div>
+        </div>
+        <a href="{{ url_for('chat_page', order_id=order.id) }}"
+           class="btn btn-primary btn-sm w-100 fw-semibold mb-1">
+          <i class="bi bi-chat-fill me-1"></i>聊天室
+          {% set msg_count = order.messages | length %}
+          {% if msg_count > 0 %}
+          <span class="badge bg-warning text-dark ms-1" style="font-size:.65rem">{{ msg_count }}</span>
+          {% endif %}
+        </a>
+        <form method="POST" action="{{ url_for('cancel_order', order_id=order.id) }}">
+          <button type="submit" class="btn btn-outline-danger btn-sm w-100"
+                  onclick="return confirm('確認取消此筆訂單？')">
+            取消訂單
+          </button>
+        </form>
+      {% elif order.status == 'completed' %}
+        <span class="badge-cond badge-status-available d-block px-2 py-2 rounded-pill fw-semibold mb-2">
+          <i class="bi bi-check-circle me-1"></i>交易完成
+        </span>
+        <a href="{{ url_for('chat_page', order_id=order.id) }}"
+           class="btn btn-outline-secondary btn-sm w-100">
+          <i class="bi bi-chat me-1"></i>查看聊天紀錄
+        </a>
+      {% else %}
+        <span class="badge-cond badge-status-sold d-block px-2 py-2 rounded-pill fw-semibold">
+          已取消
+        </span>
+      {% endif %}
+      <div class="text-muted small mt-2">{{ order.created_at.strftime('%Y/%m/%d') }}</div>
+    </div>
+
+  </div>
+</div>
+
+{% if order.status == 'pending' and order.book.timeslots|length > 0 %}
+<div class="modal fade" id="changeSlot{{ order.id }}" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header" style="background:var(--green-soft);border-bottom:1px solid var(--green-border)">
+        <h5 class="modal-title fw-bold" style="color:var(--green-dark)">
+          <i class="bi bi-calendar-event me-2"></i>更改面交時間
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" action="{{ url_for('change_timeslot', order_id=order.id) }}">
+        <div class="modal-body">
+          <p class="text-muted small mb-3">
+            書籍：<strong>{{ order.book.title }}</strong><br>
+            請選擇新的面交時段：
+          </p>
+          {% for slot in order.book.timeslots %}
+          <label class="timeslot-option">
+            <input type="radio" name="timeslot_id" value="{{ slot.id }}"
+                   {% if order.timeslot_id == slot.id %}checked{% endif %} required>
+            <div class="flex-grow-1">
+              <div class="fw-semibold small">
+                <i class="bi bi-calendar3 me-1 text-muted"></i>{{ slot.date }}
+                <span class="ms-2"><i class="bi bi-clock me-1 text-muted"></i>{{ slot.time_str }}</span>
+              </div>
+              <div class="text-muted small mt-1">
+                <i class="bi bi-geo-alt me-1"></i>{{ slot.location }}
+              </div>
+            </div>
+            {% if order.timeslot_id == slot.id %}
+            <span class="badge bg-success ms-2" style="font-size:.7rem">目前</span>
+            {% endif %}
+          </label>
+          {% endfor %}
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+          <button type="submit" class="btn btn-primary btn-sm fw-semibold">
+            <i class="bi bi-check-lg me-1"></i>確認更改
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% endfor %}
+
+{% else %}
+<div class="empty-state">
+  <i class="bi bi-bag"></i>
+  <p>您還沒有任何訂單</p>
+  <a href="{{ url_for('index') }}" class="btn btn-primary">去找書籍</a>
+</div>
+{% endif %}
+
+{% endblock %}

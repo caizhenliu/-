@@ -1,0 +1,319 @@
+{% extends 'base.html' %}
+{% block title %}List Your Textbook ─ NCNU Bookshelf{% endblock %}
+{% block wrap_attr %}class="page-wrap-listing"{% endblock %}
+{% block content %}
+
+<div class="listing-grid">
+
+  <!-- ── Left: Listing Steps ── -->
+  <aside class="listing-steps-col">
+    <div class="listing-steps-card">
+      <div class="listing-steps-header">
+        <div style="font-size:.9rem;font-weight:700;color:var(--text)">Listing Steps</div>
+        <div style="font-size:.72rem;color:var(--text-muted);margin-top:.1rem">NCNU Student Marketplace</div>
+      </div>
+      <ul class="listing-steps-list">
+        <li class="listing-step-item">
+          <span class="listing-step-icon"><i class="bi bi-camera"></i></span>
+          Upload Photo
+        </li>
+        <li class="listing-step-item">
+          <span class="listing-step-icon"><i class="bi bi-book-half"></i></span>
+          Book Info
+        </li>
+        <li class="listing-step-item ls-active">
+          <span class="listing-step-icon"><i class="bi bi-clock"></i></span>
+          Meeting Setup
+        </li>
+      </ul>
+      <div class="listing-steps-quote">
+        "Help a fellow student save money while giving your books a second life."
+      </div>
+    </div>
+  </aside>
+
+  <!-- ── Center: Main Form ── -->
+  <main class="listing-main-col">
+    <h1 class="listing-page-title">List Your Textbook</h1>
+    <p class="listing-page-sub">Provide the details below to find a buyer on campus.</p>
+
+    <form method="POST" action="{{ url_for('sell') }}" enctype="multipart/form-data" id="sellForm">
+
+      <!-- 1. Upload Book Photos -->
+      <div class="listing-section-card">
+        <h2 class="listing-section-heading">
+          <i class="bi bi-camera"></i> Upload Book Photos
+        </h2>
+        <p style="font-size:.8rem;color:var(--text-muted);margin-bottom:.85rem">
+          Clear photos of the cover and any marked pages help sell faster.
+        </p>
+        <div class="listing-photo-row">
+          <label class="listing-photo-add" for="photoInput">
+            <i class="bi bi-plus-lg" style="font-size:1.3rem"></i>
+            <span style="font-size:.72rem">Main Cover</span>
+          </label>
+          <div id="photoPreview" class="listing-photo-previews"></div>
+        </div>
+        <input type="file" class="d-none" name="photos" id="photoInput" accept="image/*" multiple>
+      </div>
+
+      <!-- 2. Book Information -->
+      <div class="listing-section-card">
+        <h2 class="listing-section-heading">
+          <i class="bi bi-book-half"></i> Book Information
+        </h2>
+        <div class="mb-3">
+          <label class="listing-field-label">Book Title</label>
+          <input type="text" class="listing-field-input" name="title"
+                 placeholder="e.g. Introduction to Algorithms" required>
+        </div>
+        <div class="listing-two-col mb-3">
+          <div>
+            <label class="listing-field-label">Price (NT$)</label>
+            <input type="number" class="listing-field-input" name="price"
+                   min="0" placeholder="250" required>
+          </div>
+          <div>
+            <label class="listing-field-label">Condition</label>
+            <select class="listing-field-select" name="condition" required>
+              <option value="">Select…</option>
+              {% for val, label in conditions %}
+                <option value="{{ val }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="listing-field-label">Applicable Department（適用系所）</label>
+          <select class="listing-field-select" name="department" required>
+            <option value="">請選擇…</option>
+            {% for dept in departments %}
+              <option value="{{ dept }}">{{ dept }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="listing-field-label">備註（選填）</label>
+          <textarea class="listing-field-textarea" name="description" rows="2"
+                    placeholder="書況說明、是否有劃線筆記、附贈資料等…"></textarea>
+        </div>
+        <input type="hidden" name="author" value="">
+        <input type="hidden" name="isbn" value="">
+      </div>
+
+      <!-- 3. Campus Hand-off Setup -->
+      <div class="listing-section-card">
+        <h2 class="listing-section-heading">
+          <i class="bi bi-geo-alt-fill"></i> Campus Hand-off Setup
+        </h2>
+        <div class="mb-3">
+          <label class="listing-field-label">Meeting Location</label>
+          <select class="listing-field-select" id="meetingLocation">
+            <option value="暨大圖書館大廳">NCNU Library Lobby（圖書館大廳）</option>
+            <option value="學生活動中心">Student Activity Center（學生活動中心）</option>
+            <option value="行政大樓入口">Main Building Entrance（行政大樓入口）</option>
+            <option value="學生餐廳">Cafeteria（學生餐廳）</option>
+          </select>
+        </div>
+
+        <label class="listing-field-label" style="margin-bottom:.4rem">
+          Availability
+          <span style="font-size:.72rem;font-weight:400;color:var(--text-muted);text-transform:none;letter-spacing:0">（Choose multiple slots）</span>
+        </label>
+        <div class="listing-slots-grid" id="slotCardsGrid"></div>
+
+        <button type="button" class="listing-add-slot-btn" id="addCustomSlotBtn">
+          <i class="bi bi-plus-circle"></i> Add Custom Time Slot
+        </button>
+        <div id="customSlotsArea" style="display:none;margin-top:.65rem"></div>
+
+        <div class="listing-recommended-box">
+          <i class="bi bi-patch-check-fill"></i>
+          <div>
+            <div style="font-weight:600;margin-bottom:.2rem">Recommended Hand-off Spot</div>
+            <div>The NCNU Library Lobby is our top-rated safe and friendly meeting spot. It's well-lit and central for all students!</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hidden slot inputs injected by JS -->
+      <div id="slotHiddenInputs"></div>
+
+      <hr style="border-color:var(--border);margin:.5rem 0 0">
+
+      <!-- Action Buttons -->
+      <div class="listing-actions-row">
+        <button type="button" class="listing-save-draft" id="saveDraftBtn">Save as Draft</button>
+        <a href="{{ url_for('index') }}" class="btn btn-outline-secondary px-4">Back</a>
+        <button type="submit" class="listing-post-btn">Post Listing</button>
+      </div>
+
+    </form>
+  </main>
+
+  <!-- ── Right: Tips Panel ── -->
+  <aside class="listing-tips-col">
+    <div class="listing-tips-card">
+      <div class="listing-tips-title">Listing Tips</div>
+      <ul class="listing-tips-list">
+        <li>
+          <i class="bi bi-clock-history"></i>
+          Include the edition number for accuracy.
+        </li>
+        <li>
+          <i class="bi bi-disc"></i>
+          Mention if the CD/Access code is included.
+        </li>
+        <li>
+          <i class="bi bi-recycle"></i>
+          Sustainable students sell faster! Join the hand-off movement.
+        </li>
+      </ul>
+    </div>
+    <div class="listing-campus-photo"></div>
+  </aside>
+
+</div>
+
+{% endblock %}
+{% block scripts %}
+<script>
+// ── Helpers ──────────────────────────────────────────────────────────────────
+const DOW_EN = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
+const DOW_TW = ['日','一','二','三','四','五','六'];
+const TIME_PRESETS = [
+  { start: '12:10', end: '13:00', label: 'Lunch Break' },
+  { start: '17:30', end: '18:30', label: 'After Class' },
+];
+
+function fmtDate(d) {
+  return `${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')}`;
+}
+
+// ── Build preset slot cards (next 7 days × 2 presets) ────────────────────────
+(function buildSlotCards() {
+  const grid = document.getElementById('slotCardsGrid');
+  const today = new Date(); today.setHours(0,0,0,0);
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(today);
+    d.setDate(today.getDate() + i);
+    TIME_PRESETS.forEach((preset, pi) => {
+      const id = `slot_${i}_${pi}`;
+      const card = document.createElement('label');
+      card.className = 'listing-slot-card';
+      card.setAttribute('for', id);
+      card.innerHTML = `
+        <div class="listing-slot-day">
+          <div class="listing-slot-dow">${DOW_EN[d.getDay()]}</div>
+          <div class="listing-slot-date">${d.getDate()}</div>
+        </div>
+        <div class="listing-slot-info">
+          <div class="listing-slot-time">${preset.start} – ${preset.end}</div>
+          <div class="listing-slot-label">${preset.label}</div>
+        </div>
+        <input type="checkbox" id="${id}" class="listing-slot-check"
+               data-date="${fmtDate(d)}" data-time="${preset.start}">
+      `;
+      grid.appendChild(card);
+    });
+  }
+})();
+
+// ── Custom slot rows ──────────────────────────────────────────────────────────
+(function() {
+  let dateOpts = '<option value="">選擇日期</option>';
+  let timeOpts = '<option value="">選擇時間</option>';
+  const today = new Date(); today.setHours(0,0,0,0);
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(today);
+    d.setDate(today.getDate() + i);
+    const val = fmtDate(d);
+    const lbl = `${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')} (${DOW_TW[d.getDay()]})${i===0?' 今天':''}`;
+    dateOpts += `<option value="${val}">${lbl}</option>`;
+  }
+  for (let h = 8; h <= 21; h++) {
+    const v = `${String(h).padStart(2,'0')}:00`;
+    timeOpts += `<option value="${v}">${v}</option>`;
+  }
+  window._dateOpts = dateOpts;
+  window._timeOpts = timeOpts;
+})();
+
+document.getElementById('addCustomSlotBtn').addEventListener('click', function() {
+  const area = document.getElementById('customSlotsArea');
+  area.style.display = 'block';
+  const row = document.createElement('div');
+  row.className = 'listing-custom-slot-row';
+  row.innerHTML = `
+    <select class="listing-cs-select listing-cs-date">${window._dateOpts}</select>
+    <select class="listing-cs-select listing-cs-time">${window._timeOpts}</select>
+    <button type="button" class="listing-cs-del" onclick="this.parentElement.remove()">
+      <i class="bi bi-trash"></i>
+    </button>
+  `;
+  area.appendChild(row);
+});
+
+// ── Photo preview ─────────────────────────────────────────────────────────────
+document.getElementById('photoInput').addEventListener('change', function() {
+  const preview = document.getElementById('photoPreview');
+  preview.innerHTML = '';
+  Array.from(this.files).forEach(file => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      const wrap = document.createElement('div');
+      wrap.className = 'listing-photo-thumb-wrap';
+      wrap.innerHTML = `
+        <img src="${e.target.result}" class="listing-photo-thumb" alt="">
+        <button type="button" class="listing-photo-remove" onclick="this.parentElement.remove()">&times;</button>
+      `;
+      preview.appendChild(wrap);
+    };
+    reader.readAsDataURL(file);
+  });
+});
+
+// ── Slot injection helper ─────────────────────────────────────────────────────
+function collectAndInjectSlots() {
+  const container = document.getElementById('slotHiddenInputs');
+  container.innerHTML = '';
+  const loc = document.getElementById('meetingLocation').value || '暨大圖書館大廳';
+  let count = 0;
+
+  const inject = (date, time, location) => {
+    [['slot_date', date], ['slot_time', time], ['slot_location', location]].forEach(([name, val]) => {
+      const inp = document.createElement('input');
+      inp.type = 'hidden'; inp.name = name; inp.value = val;
+      container.appendChild(inp);
+    });
+    count++;
+  };
+
+  document.querySelectorAll('.listing-slot-check:checked').forEach(cb => {
+    inject(cb.dataset.date, cb.dataset.time, loc);
+  });
+  document.querySelectorAll('.listing-custom-slot-row').forEach(row => {
+    const date = row.querySelector('.listing-cs-date').value;
+    const time = row.querySelector('.listing-cs-time').value;
+    if (date && time) inject(date, time, loc);
+  });
+  return count;
+}
+
+// ── Form submit ───────────────────────────────────────────────────────────────
+document.getElementById('sellForm').addEventListener('submit', function(e) {
+  if (collectAndInjectSlots() === 0) {
+    e.preventDefault();
+    alert('請至少選擇一個面交時段！');
+  }
+});
+
+document.getElementById('saveDraftBtn').addEventListener('click', function() {
+  if (collectAndInjectSlots() === 0) {
+    alert('請至少選擇一個面交時段！');
+    return;
+  }
+  document.getElementById('sellForm').submit();
+});
+</script>
+{% endblock %}

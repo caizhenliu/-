@@ -1,0 +1,167 @@
+{% extends 'base.html' %}
+{% block title %}編輯書籍 ─ 暨大二手書平台{% endblock %}
+{% block wrap_attr %}class="page-wrap-narrow"{% endblock %}
+{% block content %}
+
+<div class="mb-3">
+  <a href="{{ url_for('book_detail', book_id=book.id) }}" class="text-decoration-none text-muted small">
+    <i class="bi bi-arrow-left me-1"></i>回到書籍詳情
+  </a>
+</div>
+
+<div class="section-header mb-4">
+  <div>
+    <h1 class="section-title">
+      <i class="bi bi-pencil-square text-primary me-2"></i>編輯書籍資訊
+    </h1>
+    <p class="section-sub">{{ book.title }}</p>
+  </div>
+</div>
+
+{% if book.status == 'locked' %}
+<div class="alert alert-warning d-flex gap-2 align-items-start mb-3">
+  <i class="bi bi-lock-fill fs-5 flex-shrink-0 mt-1"></i>
+  <div>
+    <strong>此書籍交易進行中</strong><br>
+    <span class="small">可修改書籍基本資訊。如需調整面交時間，可在「可交易時間」區段新增額外時段，讓買家重新選擇。</span>
+  </div>
+</div>
+{% endif %}
+
+<form method="POST" action="{{ url_for('edit_book', book_id=book.id) }}">
+
+  <!-- 基本資訊 -->
+  <div class="form-card">
+    <div class="form-card-header">
+      <span><i class="bi bi-info-circle me-2"></i>書籍基本資訊</span>
+    </div>
+    <div class="form-card-body">
+      <div class="row g-3">
+        <div class="col-12">
+          <label class="form-label">書名 <span class="text-danger">*</span></label>
+          <input type="text" class="form-control" name="title"
+                 value="{{ book.title }}" required>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">作者</label>
+          <input type="text" class="form-control" name="author"
+                 value="{{ book.author or '' }}" placeholder="作者姓名（選填）">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">ISBN</label>
+          <input type="text" class="form-control" name="isbn"
+                 value="{{ book.isbn or '' }}" placeholder="條碼（選填）">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">售價（NT$） <span class="text-danger">*</span></label>
+          <div class="input-group">
+            <span class="input-group-text">$</span>
+            <input type="number" class="form-control" name="price"
+                   min="0" value="{{ book.price }}" required>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">書況 <span class="text-danger">*</span></label>
+          <select class="form-select" name="condition" required>
+            {% for val, label in conditions %}
+              <option value="{{ val }}" {% if val == book.condition %}selected{% endif %}>
+                {{ label }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">適用系所 <span class="text-danger">*</span></label>
+          <select class="form-select" name="department" required>
+            {% for dept in departments %}
+              <option value="{{ dept }}" {% if dept == book.department %}selected{% endif %}>
+                {{ dept }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-12">
+          <label class="form-label">書況描述 / 備註</label>
+          <textarea class="form-control" name="description" rows="3">{{ book.description or '' }}</textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 可交易時間與地點 -->
+  <div class="form-card">
+    <div class="form-card-header">
+      <span><i class="bi bi-calendar-check me-2"></i>可交易時間與地點</span>
+    </div>
+    <div class="form-card-body">
+
+      {% if book.status == 'locked' %}
+      <!-- 交易中：顯示現有時段（唯讀）+ 週選取器新增 -->
+      {% set ao = book.active_order %}
+      <div class="mb-3">
+        <div class="small fw-semibold text-muted mb-2">
+          <i class="bi bi-lock me-1"></i>現有時段（交易進行中，不可刪除）
+        </div>
+        {% for slot in book.timeslots %}
+        <div class="d-flex align-items-center gap-2 p-2 rounded mb-2"
+             style="background:#f7f3ef;border:1px solid var(--border);font-size:.85rem">
+          <i class="bi bi-calendar3 text-muted flex-shrink-0"></i>
+          <span class="fw-semibold">{{ slot.date }}</span>
+          <i class="bi bi-clock text-muted ms-1 flex-shrink-0"></i>
+          <span>{{ slot.time_str }}</span>
+          <i class="bi bi-geo-alt text-muted ms-1 flex-shrink-0"></i>
+          <span class="flex-grow-1">{{ slot.location }}</span>
+          {% if ao and ao.timeslot_id == slot.id %}
+          <span class="badge ms-auto flex-shrink-0"
+                style="background:#efe58b;color:#6d661a;font-size:.7rem">買家已選</span>
+          {% endif %}
+        </div>
+        {% else %}
+        <p class="text-muted small mb-0">（目前無時段）</p>
+        {% endfor %}
+      </div>
+      <div class="small text-muted mb-3">
+        <i class="bi bi-lightbulb me-1"></i>
+        可在下方選取額外時段，讓買家在「我的訂單」頁面更改。
+      </div>
+      <div id="weekPickerMount"></div>
+      {% else %}
+      <!-- 上架中：週選取器完整管理 -->
+      <p class="text-muted small mb-2">
+        點選格子選取可面交時間。儲存後原有時段將全部替換。
+      </p>
+      <div id="weekPickerMount"></div>
+      {% endif %}
+
+    </div>
+  </div>
+
+  <div class="d-flex gap-2 justify-content-end pt-2">
+    <a href="{{ url_for('book_detail', book_id=book.id) }}"
+       class="btn btn-outline-secondary px-4">取消</a>
+    <button type="submit" class="btn btn-primary px-5 fw-semibold">
+      <i class="bi bi-check-lg me-1"></i>儲存變更
+    </button>
+  </div>
+
+</form>
+
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/weekpicker.js') }}"></script>
+<script>
+const EXISTING_SLOTS  = {{ existing_slots_json | safe }};
+const DEFAULT_LOC     = {{ default_location_json | safe }};
+const IS_LOCKED       = {{ 'true' if book.status == 'locked' else 'false' }};
+
+const editForm = document.querySelector('form');
+const wp = new WeekPicker(
+  document.getElementById('weekPickerMount'),
+  { existingSlots: EXISTING_SLOTS, defaultLocation: DEFAULT_LOC }
+);
+
+editForm.addEventListener('submit', function(e) {
+  if (!IS_LOCKED && !wp.validate()) { e.preventDefault(); return; }
+});
+</script>
+{% endblock %}
